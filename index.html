@@ -1065,14 +1065,15 @@ const ground={y:new Float32Array(n).fill(H),h:new Float32Array(n),cap:new Float3
 if(card){const c=card.getBoundingClientRect(),r={l:c.left,t:c.top-hr.top,w:c.width,h:c.height};const top={y:new Float32Array(n).fill(1e9),h:new Float32Array(n),cap:new Float32Array(n),x0:r.l,x1:r.l+r.w};
 for(let i=0;i<n;i++){const x=i*STEP;if(x<r.l+4||x>r.l+r.w-4)continue;const y=arch(r,x),sl=Math.abs(arch(r,x+2)-arch(r,x-2))/4;top.y[i]=y;top.cap[i]=Math.max(0,14*(1-sl/1.1))}surf.push(top)}
 if(old.length===surf.length)surf.forEach((s,k)=>{if(old[k].h.length===s.h.length)s.h.set(old[k].h)});
-const want=Math.round(W/(W<640?10:8));flakes=Array.from({length:want},()=>mk(Math.random()*H));if(!old.length||old.length!==surf.length)surf.forEach(s=>{for(let i=0;i<s.h.length;i++)s.h[i]=s.cap[i]*(still?.8:.22)*(.8+.4*Math.sin(i*.21)*Math.sin(i*.053))});draw()}
+const want=Math.round(W/(W<640?10:8));flakes=Array.from({length:want},()=>mk(Math.random()*H));if(!old.length||old.length!==surf.length)surf.forEach(s=>{for(let i=0;i<s.h.length;i++)s.h[i]=s.cap[i]*(still?.8:.22)*(.85+.15*Math.sin(i*.05))});draw()}
 function mk(y){const r=.9+Math.random()*2.4;return{x:Math.random()*W,y:y??-6,r,v:.35+r*.28+Math.random()*.3,ph:Math.random()*6.28,sw:.3+Math.random()*.7}}
 function deposit(s,i,amt){for(let k=-3;k<=3;k++){const j=i+k;if(j<0||j>=s.h.length)continue;const w=Math.exp(-k*k/4);s.h[j]=Math.min(s.cap[j],s.h[j]+amt*w)}}
 function step(){for(const f of flakes){f.ph+=.02;f.y+=f.v;f.x+=Math.sin(f.ph)*f.sw*.6+.15;if(f.x>W+5)f.x=-5;const i=Math.round(f.x/STEP);let hit=false;
 for(const s of surf){if(i<0||i>=s.h.length||s.y[i]>1e8)continue;const top=s.y[i]-s.h[i];if(f.y>=top-f.r*.5&&f.y<=top+6){if(s.cap[i]>0)deposit(s,i,f.r*1.1);hit=true;break}}
-if(hit||f.y>H+5)Object.assign(f,mk())}}
+if(hit||f.y>H+5)Object.assign(f,mk())}for(const s of surf)relax(s)}
+function relax(s){const L=.9;for(let pass=0;pass<2;pass++)for(let i=0;i<s.h.length-1;i++){if(s.y[i]>1e8||s.y[i+1]>1e8)continue;const d=(s.y[i+1]-s.h[i+1])-(s.y[i]-s.h[i]);if(Math.abs(d)<=L)continue;const t=(Math.abs(d)-L)/2*Math.sign(d);if(t>0){const m=Math.min(t,s.h[i+1],s.cap[i]-s.h[i]);if(m>0){s.h[i+1]-=m;s.h[i]+=m}}else{const m=Math.min(-t,s.h[i],s.cap[i+1]-s.h[i+1]);if(m>0){s.h[i]-=m;s.h[i+1]+=m}}}}
 function pile(s){const segs=[];let a=-1;for(let i=0;i<=s.h.length;i++){const on=i<s.h.length&&s.y[i]<1e8&&s.h[i]>=.3;if(on&&a<0)a=i;if(!on&&a>=0){segs.push([a,i-1]);a=-1}}if(!segs.length)return;
-ctx.beginPath();for(const[a,b]of segs){ctx.moveTo(a*STEP,s.y[a]+1.5);for(let i=a;i<=b;i++)ctx.lineTo(i*STEP,s.y[i]-s.h[i]);for(let i=b;i>=a;i--)ctx.lineTo(i*STEP,s.y[i]+1.5);ctx.closePath()}
+ctx.beginPath();for(const[a,b]of segs){ctx.moveTo(a*STEP,s.y[a]+1.5);for(let i=a;i<=b;i++){const y=s.y[i]-s.h[i];if(i<b){const y2=s.y[i+1]-s.h[i+1];ctx.quadraticCurveTo(i*STEP,y,(i+.5)*STEP,(y+y2)/2)}else ctx.lineTo(i*STEP,y)}for(let i=b;i>=a;i--)ctx.lineTo(i*STEP,s.y[i]+1.5);ctx.closePath()}
 ctx.fillStyle='#fffdf9';ctx.shadowColor='rgba(124,108,92,.28)';ctx.shadowBlur=6;ctx.shadowOffsetY=-1;ctx.fill();ctx.shadowColor='transparent';ctx.strokeStyle='rgba(185,170,150,.45)';ctx.lineWidth=1;ctx.stroke()}
 function draw(){ctx.clearRect(0,0,W,H);surf.forEach(pile);if(still)return;ctx.fillStyle='#fffdf9';ctx.strokeStyle='rgba(150,132,110,.35)';ctx.lineWidth=.8;for(const f of flakes){ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,6.283);ctx.fill();ctx.stroke()}}
 function loop(){if(!run){raf=0;return}step();draw();raf=requestAnimationFrame(loop)}
